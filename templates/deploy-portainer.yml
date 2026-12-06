@@ -1,0 +1,29 @@
+variables:
+  DEPLOY_WAIT_TIMEOUT_SECONDS: "600"
+  DEPLOY_WAIT_INTERVAL_SECONDS: "5"
+
+.portainer_deploy_manual:
+  image: "$CI_DEPLOYER_IMAGE"
+  before_script: []
+  stage: deploy-by-manual
+  when: manual
+  except:
+    variables:
+      - $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - |
+      : "${PORTAINER_URL:?Set PORTAINER_URL to the base URL of your Portainer instance}"
+      : "${PORTAINER_API_TOKEN:?Set PORTAINER_API_TOKEN in GitLab CI/CD variables}"
+      : "${PORTAINER_ENVIRONMENT_NAME:?Set PORTAINER_ENVIRONMENT_NAME to the target environment name}"
+      : "${STACK_NAME:?Set STACK_NAME to the target Docker Swarm stack}"
+      /usr/local/bin/deploy.sh \
+        --stack "$STACK_NAME" \
+        --url "$PORTAINER_URL" \
+        --token "$PORTAINER_API_TOKEN" \
+        --env "$PORTAINER_ENVIRONMENT_NAME" \
+        ${DEPLOY_SERVICES:+--services $DEPLOY_SERVICES}
+
+.portainer_deploy_manual_master:
+  extends: .portainer_deploy_manual
+  only:
+    - master

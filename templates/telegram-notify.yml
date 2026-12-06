@@ -1,0 +1,44 @@
+.telegram_notify_success:
+  image: curlimages/curl:8.16.0
+  before_script: []
+  variables:
+    GIT_STRATEGY: none
+    TELEGRAM_STATUS_TEXT: "✅ Build finished. Ready to deploy."
+    TELEGRAM_EXTRA_TEXT: ""
+  script:
+    - |
+      if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+        echo "[WARN] TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set, skipping notification."
+        exit 0
+      fi
+
+      PROJECT_LABEL="${TELEGRAM_PROJECT_LABEL:-$CI_PROJECT_PATH}"
+      PIPELINE_URL="${TELEGRAM_PIPELINE_URL:-$CI_PIPELINE_URL}"
+      REF_NAME="${CI_COMMIT_REF_NAME:-unknown}"
+      EXTRA_TEXT="${TELEGRAM_EXTRA_TEXT:-}"
+
+      if [ -n "${EXTRA_TEXT}" ]; then
+        MESSAGE="$(printf '%s\n%s\nBranch: %s\n%s\n%s' \
+          "${TELEGRAM_STATUS_TEXT}" \
+          "${PROJECT_LABEL}" \
+          "${REF_NAME}" \
+          "${EXTRA_TEXT}" \
+          "${PIPELINE_URL}")"
+      else
+        MESSAGE="$(printf '%s\n%s\nBranch: %s\n%s' \
+          "${TELEGRAM_STATUS_TEXT}" \
+          "${PROJECT_LABEL}" \
+          "${REF_NAME}" \
+          "${PIPELINE_URL}")"
+      fi
+
+      curl --fail --silent --show-error \
+        -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+        --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+        --data-urlencode "text=${MESSAGE}"
+
+.telegram_notify_deploy_success:
+  extends: .telegram_notify_success
+  variables:
+    GIT_STRATEGY: none
+    TELEGRAM_STATUS_TEXT: "✅ Deploy finished successfully."
